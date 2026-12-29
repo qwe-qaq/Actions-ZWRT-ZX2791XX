@@ -1,4 +1,4 @@
-# Actions-ZWRT-ZX279133
+# Actions-ZWRT-ZX27913X
 
 基于 [Actions-PonWrt-AN758X](https://github.com/qwe-qaq/Actions-PonWrt-AN758X) 移植的 **ZWRT** GitHub Actions 编译流程。
 适用 ZTE ZX279133 / ZX279132（subtarget 按上游 `SUBTARGETS` 自动解析：`next` 仅 `zx279133`，`nnp` 拆出 `zx279132`），源码取自 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（upstream）或（fork）。
