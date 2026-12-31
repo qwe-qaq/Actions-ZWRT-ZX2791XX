@@ -139,7 +139,7 @@ on:
           - 'true'
           - 'false'
       fw_author:
-        description: '构建者标识（写入 Release 说明，不改 VERSION_NUMBER）。留空 = qwe'
+        description: '构建者标识（追加到固件版本显示末尾：by <标识> <时间>；留空 = qwe）'
         required: false
         default: 'qwe'
       upload_release:

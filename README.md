@@ -53,7 +53,7 @@
 | `prebuilt_host` | `true` | Go / Rust / LLVM 用预编译，失败自动退回源码编译 |
 | `fw_ts_name` | `true` | sysupgrade 名加 `_YYYY-MM-DD_HHMMSS`，同步 `profiles.json` / `sha256sums` |
 | `upload_release` / `prune_release` | `true` / `true` | 发布到 Release；清理非白名单历史资产 |
-| `fw_author` | `qwe` | Release 说明署名，不改 `VERSION_NUMBER` |
+| `fw_author` | `qwe` | 构建者标识，随构建时间以 `by <标识> <时间>` 追加到 LuCI 固件版本显示末尾；同时写入 Release 说明 |
 | `ignore_cache` / `release_backup` / `ssh` | `false` / `true` / `false` | 强制重编 / Release 备份通道 / tmate |
 | `max_parallel`（批量） | `3` | 矩阵并发数 |
 
