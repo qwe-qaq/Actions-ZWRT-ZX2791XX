@@ -82,7 +82,36 @@ if [ "$ADD_ZMESH" = "true" ]; then
   NEED_INDEX=1
 fi
 
-# 3) 重建包索引（任何注入后跑一次）；失败只 warning，缺的符号由 defconfig + validate-config.sh 点名
+# 3) luci-app-natmode：源 qwe-qaq/luci-app（monorepo），只取 luci-app-natmode/ 子目录
+#    其他插件（pon-status / igmpproxy / ledpanel / fttr-bootsel）不拷，避免无关包进索引
+: "${ADD_NATMODE:=true}"
+LUCI_APP_REPO="${LUCI_APP_REPO:-https://github.com/qwe-qaq/luci-app}"
+LUCI_APP_BRANCH="${LUCI_APP_BRANCH:-main}"
+
+if [ "$ADD_NATMODE" = "true" ]; then
+  LUCI_APP_TMP="$(mktemp -d)/luci-app"
+  if ! git clone -q --depth 1 -b "$LUCI_APP_BRANCH" "$LUCI_APP_REPO" "$LUCI_APP_TMP"; then
+    echo "::error::拉取 $LUCI_APP_REPO 失败（分支 $LUCI_APP_BRANCH），luci-app-natmode 会被 defconfig 剔除"
+    rm -rf "$(dirname "$LUCI_APP_TMP")"
+    exit 1
+  fi
+  if [ ! -f "$LUCI_APP_TMP/luci-app-natmode/Makefile" ]; then
+    echo "::error::$LUCI_APP_REPO 下缺 luci-app-natmode/Makefile（结构变动？）"
+    rm -rf "$(dirname "$LUCI_APP_TMP")"
+    exit 1
+  fi
+  mkdir -p "$DST"
+  rm -rf "$DST/luci-app-natmode"
+  cp -r "$LUCI_APP_TMP/luci-app-natmode" "$DST/luci-app-natmode"
+  rm -rf "$DST/luci-app-natmode/.git"
+  echo "✅ 注入 $LUCI_APP_REPO: luci-app-natmode"
+  rm -rf "$(dirname "$LUCI_APP_TMP")"
+
+  EXPECT="$EXPECT luci-app-natmode"
+  NEED_INDEX=1
+fi
+
+# 4) 重建包索引（任何注入后跑一次）；失败只 warning，缺的符号由 defconfig + validate-config.sh 点名
 if [ "$NEED_INDEX" -eq 1 ]; then
   if ! make prepare-tmpinfo V=s > /tmp/prepare-tmpinfo.log 2>&1; then
     echo "::warning::make prepare-tmpinfo 失败，注入的包可能识别不到（尾部日志如下）"

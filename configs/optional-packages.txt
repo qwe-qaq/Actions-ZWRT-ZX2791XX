@@ -11,6 +11,8 @@ luci-app-zte-fwslot      # 双固件槽切换（SR1010 系默认已带）
 luci-app-zte-fttr        # FTTR 下行控制面（FTTR 机型默认已带，勿全局强制）
 luci-app-zte-oc          # ZTE OC 控制页
 luci-app-zmesh           # ZMesh 控制端 LuCI（diy-part1.sh 取自 xxxpush/xxmesh）
+luci-app-natmode         # NAT 类型三选一（diy-part1.sh 取自 qwe-qaq/luci-app）
+kmod-nft-fullcone        # 全锥形 NAT 内核模块（luci-app-natmode 依赖）
 zmesh-agent              # ZMesh 受控端微代理（diy-part1.sh 取自 xxxpush/xxmesh-agent）
 luci-app-fwupdate        # GitHub Releases 在线升级
 luci-app-lxc             # LXC 容器管理
