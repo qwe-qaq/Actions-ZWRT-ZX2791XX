@@ -60,23 +60,40 @@ fi
 STATUS_JS="$(find feeds package -path '*luci-mod-status*view/status/include/10_system.js' 2>/dev/null | head -1 || true)"
 if [ -n "$STATUS_JS" ] && [ -f "$STATUS_JS" ]; then
   FW_DESC_SUFFIX="$FW_DESC_SUFFIX" python3 - "$STATUS_JS" <<'PY' || echo "::warning::LuCI 固件版本后缀未写入，构建继续"
-import os, sys
+import os, re, sys
 
 path = sys.argv[1]
 src = open(path, encoding='utf-8').read()
-needle = "_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || '')"
 suffix = os.environ.get('FW_DESC_SUFFIX', '')
 if not suffix:
     sys.exit(0)
-if suffix in src and needle not in src:
+if suffix in src:
     print('ℹ LuCI 固件版本后缀已存在，跳过')
     sys.exit(0)
-if needle not in src:
+
+# 兼容两种 LuCI 概览页写法：
+#   旧版: _('Firmware Version'), (L.isObject(boardinfo.release) ? ...) + (luciversion || ''),
+#   25.12: _('Firmware Version'), [firmware, luciversion.branch].filter(Boolean).join(' / '),
+# 统一在「Firmware Version」那一行的表达式末尾追加 ' by <作者> <时间>'，括号包起原表达式避免优先级问题
+pat = re.compile(r"^(\s*_\((['\"])Firmware Version\2\)\s*,\s*)(.+?)(,?)\s*$")
+esc = suffix.replace('\\', '\\\\').replace("'", "\\'")
+lines = src.splitlines(keepends=True)
+patched = False
+for i, line in enumerate(lines):
+    body = line.rstrip('\r\n')
+    nl = line[len(body):]
+    m = pat.match(body)
+    if not m:
+        continue
+    expr = m.group(3).strip()
+    lines[i] = "%s(%s) + ' %s'%s%s" % (m.group(1), expr, esc, m.group(4), nl)
+    patched = True
+    break
+
+if not patched:
     print('::warning::未匹配到 LuCI 固件版本渲染行，跳过后缀追加', file=sys.stderr)
     sys.exit(2)
-esc = suffix.replace('\\', '\\\\').replace("'", "\\'")
-src = src.replace(needle, needle + " + ' " + esc + "'", 1)
-open(path, 'w', encoding='utf-8').write(src)
+open(path, 'w', encoding='utf-8').write(''.join(lines))
 print('✅ LuCI 固件版本后缀已写入:', suffix)
 PY
 else
