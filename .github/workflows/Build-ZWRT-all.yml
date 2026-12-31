@@ -1628,6 +1628,7 @@ jobs:
 
           with open(os.environ['GITHUB_OUTPUT'], 'a') as fp:
               fp.write('release_tag=%s\n' % tag)
+              fp.write('release_name=ZWRT 批量固件 %s\n' % now[:16])
               fp.write('count=%d\n' % n)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fp:
               fp.write('### 单一 Release\n\n- tag: `%s`\n- 机型数: %d\n' % (tag, n))
@@ -1666,7 +1667,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.prep.outputs.release_tag }}
-          name: ZWRT 批量固件 ${{ github.run_id }}
+          name: ${{ steps.prep.outputs.release_name }}
           body_path: release.txt
           make_latest: true
           fail_on_unmatched_files: false
