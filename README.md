@@ -1,7 +1,7 @@
 # Actions-ZWRT-ZX27913X
 
 基于 [Actions-PonWrt-AN758X](https://github.com/qwe-qaq/Actions-PonWrt-AN758X) 移植的 **ZWRT** GitHub Actions 编译流程。
-适用 ZTE ZX279133 / ZX279132（subtarget 按上游 `SUBTARGETS` 自动解析：`next` 仅 `zx279133`，`nnp` 拆出 `zx279132`），源码取自 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（upstream）或（fork）。
+适用 ZTE ZX279133 / ZX279132（subtarget 按上游 `SUBTARGETS` 自动解析：`master` 主线已拆分为 `zx279133` + `zx279132`），源码取自 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（upstream，现主分支为 `master`）或（fork）。
 
 ## 工作流
 
@@ -16,33 +16,33 @@
 ## 快速开始
 
 1. **预热缓存**（首次、换源码 / 分支时）：运行 `Warm Build Cache (ZWRT)`，`prebuilt_host` 选「预编译」。
-2. **单机验证**：运行 `Build ZWRT (ZTE ZX279133)`，默认 `fxfall/ZWRT` + `next` + `zte_g7615av5`。
+2. **单机验证**：运行 `Build ZWRT (ZTE ZX279133)`，默认 `fxfall/ZWRT` + `master` + `zte_g7615av5`。
 3. **批量编译**：运行 `Actions Build ZWRT ALL (ZTE ZX279133)`，`profiles=all` 编全部 37 个，也可填 `zte_g7615v2,zte_f7615tv3`。
 4. **取固件**：单机型 tag `zwrt-<subtarget>-<profile>-<host_mode>-<分支>`；批量 tag `zwrt-batch-<分支>`。
 
 > `warm-cache`、`build-zwrt`、`Build-ZWRT-all` 三处的 `source` / `branch` / `prebuilt_host` 必须一致，否则缓存前缀对不上。
 
-## 编译 nnp 分支
+## subtarget 自动解析（master 主线）
 
-`fxfall/ZWRT` 的 `nnp`（Native NPU Programmable Microcode Offload）是**公开测试分支**，把 subtarget 拆成 `zx279133` + `zx279132`，`zte_g7615` 等 132 机型的符号变成 `CONFIG_TARGET_zte_zx279132_DEVICE_<profile>`，驱动也由 `kmod-zte-npu` / `kmod-zte-fnoffload` 换成单体 `kmod-nnp`。
+上游 `fxfall/ZWRT` 已将原 `nnp` 分支并入 `master` 主线（Native NPU Programmable Microcode Offload）：主线的 `SUBTARGETS` 拆成 `zx279133` + `zx279132`，`zte_g7615` 等 132 机型的符号变成 `CONFIG_TARGET_zte_zx279132_DEVICE_<profile>`，驱动也由 `kmod-zte-npu` / `kmod-zte-fnoffload` 换成单体 `kmod-nnp`。`fxfall/ZWRT` 目前只保留 `master` 分支；fork（`qwe-qaq/ZWRT`）另有 `next` 等分支（`next` 仍是单一 `zx279133`）。
 
-本仓库已在 `Clone source code` 之后统一调用 `scripts/resolve-subtarget.sh`：读上游 `target/linux/zte/Makefile` 的 `SUBTARGETS`，结合 `configs/chip-map.txt` 里的芯片推导 subtarget，并覆写 `SUBTARGET` 与 `DEVICE_NAME`。缓存前缀、`.config` 三行、产物目录、`validate-config.sh` 的机型符号与关键包校验都会跟着走。`next` 分支行为完全不变（仍回退 `zx279133`）。
+本仓库在 `Clone source code` 之后统一调用 `scripts/resolve-subtarget.sh`：读上游 `target/linux/zte/Makefile` 的 `SUBTARGETS`，结合 `configs/chip-map.txt` 里的芯片推导 subtarget，并覆写 `SUBTARGET` 与 `DEVICE_NAME`。缓存前缀、`.config` 三行、产物目录、`validate-config.sh` 的机型符号与关键包校验都会跟着走。
 
 操作：
 
-1. `Warm Build Cache (ZWRT)`：`branch=nnp`，其余参数与要编的构建一致（预热的是 `SUBTARGETS` 第一项 `zx279133`）。
-2. 单机型：`Build ZWRT (ZTE ZX279133)` 填 `branch=nnp`；133 机型直接可编，132 机型（如 `zte_g7615`、`zte_g7615a`、`zte_g100`）会自动切到 `zx279132`，产物在 `bin/targets/zte/zx279132/`，tag 前缀也变成 `zwrt-zx279132-...`。
-3. 批量：`Actions Build ZWRT ALL` 填 `branch=nnp`，矩阵里每个 job 各自解析；不存在的机型由 `validate-config.sh` 报出可用 `Target-Profile` 清单，按需从 `profiles` 输入里剔除。
+1. `Warm Build Cache (ZWRT)`：默认 `branch=master`，其余参数与要编的构建一致（预热的是 `SUBTARGETS` 第一项 `zx279133`）。
+2. 单机型：`Build ZWRT (ZTE ZX279133)` 默认 `branch=master`；133 机型直接可编，132 机型（如 `zte_g7615`、`zte_g7615a`、`zte_g100`）会自动切到 `zx279132`，产物在 `bin/targets/zte/zx279132/`，tag 前缀也变成 `zwrt-zx279132-...`。
+3. 批量：`Actions Build ZWRT ALL` 默认 `branch=master`，矩阵里每个 job 各自解析；不存在的机型由 `validate-config.sh` 报出可用 `Target-Profile` 清单，按需从 `profiles` 输入里剔除。
 4. 想单独预热 132 的缓存，用单机型 `scope=toolchain-only` 跑一次 132 机型即可；批量构建里 `Save build cache` 每个 job 都会存，只有 ccache 滚动缓存 / Release 备份仍由 `matrix.first` 那个 job 负责。
 
-> `nnp` 仍在测试状态（ZX279132 完整实机压测未定版），CI 编译通过不代表能刷机用。
+> 上游 `fxfall/ZWRT` 已无 `next` / `nnp` 分支，`branch` 留空或默认都按 `master` 走；若手动指定旧分支须自行确认源码存在。
 
 ## 输入参数
 
 | 输入 | 默认 | 说明 |
 | --- | --- | --- |
 | `source` | `fxfall/ZWRT` | 取 `fork` 时用 qwe-qaq/ZWRT |
-| `branch` | `next` | fork 的 `feat/sk-d849l` 直接手填 |
+| `branch` | `master` | 上游主线；fork 的 `next` 等分支直接手填 |
 | `profile` / `profiles` | `zte_g7615av5` / `all` | 见[机型](#机型)；`chip` 默认 `auto` |
 | `auto_extra_config` | `auto` | 按分组套用 `configs/extra-*.config`；`off` 仅保留最小配置（带 WiFi 机型仍强制 `WIFI_FORCE`） |
 | `package_config` | `configs/optional-packages.config` | 可选包 diffconfig，`none` 不追加 |
@@ -71,8 +71,7 @@
 
 ## 注意事项
 
-- `skyworth_sk-d849l` 只在 fork：`source=fork` + `branch=feat/sk-d849l`；源码里没有该机型时校验阶段会列出可用 `Target-Profile`。
-- `nnp` 分支的机型集合与 `next` 不完全一致（多了 `-nowifi` 变体），静态机型表只对两分支共有的 37 个 profile 生效；`validate-config.sh` 会对 `tmp/.targetinfo` 硬校验并列出可用机型。
+- `master` 主线的机型集合比表内 37 个更大（多了 `-nowifi` 变体，以及 `zte_g301`、`zte_g100l-17n5`、`zte_g100l-cu`、`zte_g7615tv2`、`zte_g7716v6` 等）；静态机型表只登记这 37 个常用 profile，新增机型需在 `configs/chip-map.txt`、`configs/profiles*.txt` 与 `build-zwrt.yml` 的 `profile` 选项登记。`validate-config.sh` 会对 `tmp/.targetinfo` 硬校验并列出可用机型。
 - `zte_zxslc-sr7420` 需外部 `SR7420_UBOOT_BIN` / `SR7420_HEADER_BIN` 才出 sysupgrade，CI 通常只有 initramfs（预期）。
 - 不要往 `.config` 写 `CONFIG_TARGET_DEVICE_*`，会覆盖机型自带的 `DEVICE_PACKAGES`。
 - `configs/optional-packages.config` 默认启用 `luci-app-zmesh` 与 `zmesh-agent`（均取自 xxxpush 仓库的 `main` 分支）。xxmesh 是通用上游版，不含 ZWRT 源码内建版的 ZTE RoomPON（原厂 G1615 FTTR 从机纳管）、`zmesh-sched`、`zmesh-backhaul` 初始化与 `ucode-mod-nl80211` 依赖；需要这些时把 `ADD_ZMESH` 设为 `false` 并改用内建包即可。
@@ -127,7 +126,7 @@
 ## 致谢
 
 - [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZWRT 源码与板级支持（`target/linux/zte`、`package/zte` 等）。
-- [qwe-qaq/ZWRT](https://github.com/qwe-qaq/ZWRT) — fork 源码与新增板级（`feat/sk-d849l`）。
+- [qwe-qaq/ZWRT](https://github.com/qwe-qaq/ZWRT) — fork 源码（保留 `next` 等分支）。
 - [qwe-qaq/Actions-PonWrt-AN758X](https://github.com/qwe-qaq/Actions-PonWrt-AN758X)、[pbs05/ponwrt](https://github.com/pbs05/ponwrt) — 本流程的蓝本（缓存编排、构建步骤、产物规则）。
 - [xxxpush/xxmesh](https://github.com/xxxpush/xxmesh)、[xxxpush/xxmesh-agent](https://github.com/xxxpush/xxmesh-agent) — ZMesh 控制端 / LuCI 与受控端微代理（`diy-part1.sh` 注入）。
 - [OpenWrt](https://github.com/openwrt/openwrt)、[ImmortalWrt](https://github.com/immortalwrt/immortalwrt) — 构建系统与 feeds。

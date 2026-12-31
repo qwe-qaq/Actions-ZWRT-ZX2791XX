@@ -1,8 +1,8 @@
 name: Build ZWRT (ZTE ZX27913X)
 
 # 单机型构建：以 758x 的 build-ponwrt.yml 为骨架，按 ZWRT 适配（subtarget 按上游 SUBTARGETS 自动解析）
-#   源码 fxfall/ZWRT（upstream）/ qwe-qaq/ZWRT（fork），默认分支 next
-#   缓存前缀 zwrt-<源站>-<分支>-<subtarget>-<prebuilt|source>（next 只有 zx279133；nnp 另拆 zx279132）
+#   源码 fxfall/ZWRT（upstream）/ qwe-qaq/ZWRT（fork），默认分支 master
+#   缓存前缀 zwrt-<源站>-<分支>-<subtarget>-<prebuilt|source>（master 主线已拆分 zx279133 + zx279132；旧 next 仅 zx279133）
 #   缓存：构建缓存（前缀-工具链指纹，staging host*/tool*）+ ccache 滚动缓存（zwrt-ccache-前缀-<run_id>-<attempt>，.ccache）
 #   配置：3 行最小 .config + configs/extra-<分组>.config + configs/optional-packages.config
 #   产物：bin/targets/zte/<subtarget>/
@@ -28,7 +28,7 @@ env:
   RELEASE_BACKUP: ${{ github.event.inputs.release_backup == 'false' && 'false' || 'true' }}
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'next' }}
+  REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
   # subtarget 默认 zx279133；clone 后由 scripts/resolve-subtarget.sh 按上游 SUBTARGETS + CHIP 覆写
   # 须与 scripts/zwrt-cache.sh 的前缀口径一致
   SUBTARGET: zx279133
@@ -52,7 +52,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: '编译源码仓库（fxfall/ZWRT = upstream；fork = qwe-qaq/ZWRT，含 skyworth_sk-d849l 等独有板级）'
+        description: '编译源码仓库（fxfall/ZWRT = upstream；fork = qwe-qaq/ZWRT，含 next 等分支）'
         required: true
         default: 'fxfall/ZWRT'
         type: choice
@@ -60,7 +60,7 @@ on:
           - fxfall/ZWRT
           - fork
       branch:
-        description: 'ZWRT 源码分支（手动输入，如 next / feat/sk-d849l；须与所选源码仓库一致）'
+        description: 'ZWRT 源码分支（默认 master，上游主线已合并原 nnp；须与所选源码仓库一致）'
         required: true
         default: 'master'
         type: string
@@ -283,11 +283,6 @@ jobs:
             exit 1
           fi
 
-          # skyworth_sk-d849l 只在 fork 的 feat/sk-d849l；最终由 Validate configuration 对 .targetinfo 硬校验
-          if [ "$PROFILE" = "skyworth_sk-d849l" ] && [ "${SOURCE}" != "fork" ]; then
-            echo "::warning::skyworth_sk-d849l 的板级支持只在 qwe-qaq/ZWRT（source=fork，分支 feat/sk-d849l）；当前 SOURCE=${SOURCE}"
-          fi
-
           echo "CHIP=${CHIP}" >> "$GITHUB_ENV"
           echo "WIFI_STACK=${WIFI_STACK}" >> "$GITHUB_ENV"
           echo "WIFI_GROUP=${WIFI_GROUP}" >> "$GITHUB_ENV"
@@ -372,7 +367,7 @@ jobs:
           # 先建空目录：actions/cache 遇到不存在的 path 会跳过该条目
           mkdir -p .ccache
 
-          # upstream 可能拆分 subtarget（next: 仅 zx279133；nnp: zx279133 + zx279132）。
+          # upstream master 主线已拆分 subtarget（zx279133 + zx279132），按机型芯片解析。
           # 在 Compute cache key 之前覆写，缓存前缀 / .config / 产物目录才会跟着走对。
           ST="$(bash "$GITHUB_WORKSPACE/scripts/resolve-subtarget.sh" "$BUILD_ROOT/openwrt" "${CHIP:-auto}")"
           echo "$ST" >> "$GITHUB_ENV"

@@ -35,7 +35,7 @@ cache_prefix() {
   # ⚠ HOST_MODE 必须进前缀：prebuilt = 指向 runner 的符号链接，source = 源码真二进制；
   #   混用会命中对方那份而拿到悬空链接 / 缺目标 std。
   local mode; mode=$(slug "${HOST_MODE:-prebuilt}")
-  # 前缀只到 subtarget：next 两代 SoC 共用 zx279133；nnp 拆出 zx279132，同 subtarget 的机型共用一份缓存
+  # 前缀只到 subtarget：master 主线两代 SoC 分属 zx279133 / zx279132，同 subtarget 的机型共用一份缓存
   printf 'zwrt-%s-%s-%s-%s' \
     "$(slug "${SOURCE:-unknown}")" \
     "$(slug "${REPO_BRANCH:-unknown}")" \

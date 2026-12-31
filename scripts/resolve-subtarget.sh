@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # resolve-subtarget.sh —— 依据上游源码的 SUBTARGETS 与机型芯片，解析真实 subtarget
-#   背景：next 主线只有 zx279133；nnp 分支拆成 zx279133 + zx279132，
-#   且把 zte_g7615 等机型放到了 zx279132 的 ifeq 段，机型符号随 subtarget 改变。
+#   背景：master 主线（原 nnp 已并入）拆成 zx279133 + zx279132 两个 subtarget，
+#   且把 zte_g7615 等 132 机型放到了 zx279132，机型符号随 subtarget 改变。
 #   用法: bash scripts/resolve-subtarget.sh <openwrt-dir> <chip|auto>
 #   stdout: 固定一行 SUBTARGET=<name>（便于 >> "$GITHUB_ENV"）；诊断信息走 stderr
 set -euo pipefail
@@ -18,7 +18,7 @@ LIST="$(sed -n 's/^[[:space:]]*SUBTARGETS[[:space:]]*[:?+]*=[[:space:]]*//p' "$M
 FIRST="$(printf '%s' "$LIST" | awk '{print $1}')"
 ST="$FIRST"
 
-# 源码真的声明了该芯片对应的 subtarget 才切过去；否则回退第一项（next 行为不变）
+# 源码真的声明了该芯片对应的 subtarget 才切过去；否则回退 SUBTARGETS 第一项
 if [ "$CHIP" != "auto" ]; then
   for s in $LIST; do
     if [ "$s" = "$CHIP" ]; then ST="$CHIP"; break; fi

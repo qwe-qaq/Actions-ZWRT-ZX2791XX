@@ -23,7 +23,7 @@ on:
       branch:
         description: 'ZWRT 源码分支（需与主流程一致）'
         required: true
-        default: 'next'
+        default: 'master'
       force:
         description: '忽略已有缓存，强制重编（会覆盖同一工具链指纹那代）'
         required: false
@@ -69,7 +69,7 @@ env:
   RELEASE_BACKUP: ${{ github.event.inputs.release_backup == 'false' && 'false' || 'true' }}
   SOURCE: ${{ github.event.inputs.source || 'fxfall/ZWRT' }}
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/qwe-qaq/ZWRT' || 'https://github.com/fxfall/ZWRT' }}
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'next' }}
+  REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
   # subtarget 默认 zx279133；clone 后由 scripts/resolve-subtarget.sh 按上游 SUBTARGETS 覆写（chip=auto）
   SUBTARGET: zx279133
   DIY_P1_SH: diy-part1.sh

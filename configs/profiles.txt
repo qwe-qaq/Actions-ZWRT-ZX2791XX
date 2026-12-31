@@ -1,4 +1,4 @@
-# ZWRT 全量机型清单（37 个 = fxfall/ZWRT:next 的 36 个 + qwe-qaq/ZWRT:feat/sk-d849l 独有 1 个）
+# ZWRT 全量机型清单（37 个常用机型，fxfall/ZWRT master 均已收录；-nowifi 变体等未列入）
 # 硬件属性，不按源码分支区分；分支是否收录由 validate-config.sh 对 tmp/.targetinfo 硬校验
 cmcc_fxm6000
 cmdc_dcmg150

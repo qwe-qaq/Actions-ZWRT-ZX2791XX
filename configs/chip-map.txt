@@ -1,8 +1,8 @@
 # <profile> <chip> <wifi_stack>
 # chip: zx279133 / zx279132；subtarget 由 scripts/resolve-subtarget.sh 按上游 SUBTARGETS 解析
-#   next 主线两代 SoC 共用 zx279133（由 DEVICE_DTS 前缀区分），nnp 分支拆出独立 zx279132
+#   master 主线两代 SoC 分属独立 subtarget（zx279133 / zx279132）
 # wifi_stack: mt76 / ath12k / mt7996e / none
-# 共 37 个机型 = fxfall/ZWRT:next 的 36 个 + qwe-qaq/ZWRT:feat/sk-d849l 独有 1 个
+# 共 37 个常用机型 = fxfall/ZWRT master 全部收录（另有 -nowifi 变体等未列入本表）
 cmcc_fxm6000 zx279133 mt76
 cmdc_dcmg150 zx279133 mt76
 cmdc_hx5-9salite zx279133 none

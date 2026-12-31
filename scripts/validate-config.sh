@@ -30,7 +30,7 @@ if [ ! -f .config ]; then
   exit 1
 fi
 
-# subtarget 以 defconfig 后的 .config 为准（next 只有 zx279133；nnp 拆出 zx279132）
+# subtarget 以 defconfig 后的 .config 为准（master 主线：zx279133 + zx279132）
 CFG_SUBTARGET="$(sed -n 's/^CONFIG_TARGET_SUBTARGET="\(.*\)"$/\1/p' .config 2>/dev/null | head -1)"
 SUBTARGET="${CFG_SUBTARGET:-${SUBTARGET:-zx279133}}"
 echo "subtarget=${SUBTARGET}（chip=${CHIP}）"
@@ -62,7 +62,7 @@ echo "✅ 机型符号与 .targetinfo 均存在: ${PROFILE}（chip=${CHIP}）"
 
 # 2) 关键包（target.mk DEFAULT_PACKAGES + image/Config.in select）
 echo "===== 关键包校验 ====="
-# nnp 分支用单体 kmod-nnp 取代 zte-npu / zte-fnoffload，且内核包集合有差异：
+# master 主线用单体 kmod-nnp 取代 zte-npu / zte-fnoffload，且内核包集合有差异：
 # 必备只放源码里确定存在的包，其余降级为 warning，避免跨分支误杀。
 if [ -f package/kernel/nnp/Makefile ]; then
   echo "ℹ 检测到 NNP 微码栈（package/kernel/nnp）"

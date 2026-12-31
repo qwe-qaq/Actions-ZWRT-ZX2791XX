@@ -20,7 +20,7 @@ on:
           - all
           - runs
       prefix:
-        description: 'mode=prefix 时要删的前缀（如 zwrt-fxfall-ZWRT-next-zx279133-prebuilt、zwrt-fxfall-ZWRT-nnp-zx279132-prebuilt 或 zwrt-ccache-...-prebuilt）'
+        description: 'mode=prefix 时要删的前缀（如 zwrt-fxfall-ZWRT-master-zx279133-prebuilt、zwrt-fxfall-ZWRT-master-zx279132-prebuilt 或 zwrt-ccache-...-prebuilt）'
         required: false
         default: ''
       workflow:
