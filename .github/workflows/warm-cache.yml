@@ -137,7 +137,7 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 全程加超时：GitHub 托管 runner 访问部分 apt / rustup 源会长时间卡住
+          # 所有网络安装都加超时：托管 runner 访问部分 apt / rustup 源时可能长时间卡住
           export APT_OPTS="-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true -o Dpkg::Use-Pty=0"
 
           # --- 删除预装大件 ---
@@ -153,28 +153,51 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile && sudo swapon /swapfile
 
-          # --- 刷新源：最多等 300s，失败只告警不卡死 ---
-          if ! sudo -E timeout 300 apt-get $APT_OPTS -yqq update; then
-            echo "::warning::apt-get update 超时/失败，改用 runner 本地缓存继续"
-          fi
+          # --- 刷新源：每次最多 240s，最多试 2 次，失败只告警 ---
+          APT_UPDATED=0
+          for i in 1 2; do
+            if sudo -E timeout 240 apt-get $APT_OPTS -yqq update; then APT_UPDATED=1; break; fi
+            echo "::warning::apt-get update 第 ${i} 次超时/失败"
+            sleep 5
+          done
+          [ "$APT_UPDATED" = "1" ] || echo "::warning::apt-get update 最终失败，尝试用 runner 已有源继续"
 
-          # --- 安装编译依赖（必需组；超时/失败只告警）---
+          # --- 1) 基础编译依赖（OpenWrt 编译必需；不含第三方源，全部来自 Ubuntu 官方源）---
           sudo -E timeout 900 apt-get $APT_OPTS -yqq install \
             build-essential clang llvm dwarves libssl-dev libelf-dev \
-            bc flex bison gawk python3 python3-setuptools \
-            libncurses-dev zlib1g-dev device-tree-compiler cpio patch pkgconf bzip2 \
-            xz-utils tar unzip zip zstd dos2unix ccache gettext \
-            rsync file wget curl git subversion 2>/dev/null || \
-            echo "::warning::编译依赖安装超时或失败，若后续编译缺工具请检查网络"
+            bc flex bison gawk python3 python3-setuptools python3-pyelftools \
+            libncurses-dev zlib1g-dev device-tree-compiler cpio patch pkgconf pkg-config \
+            bzip2 xz-utils tar unzip zip zstd dos2unix ccache gettext \
+            rsync file wget curl git subversion jq 2>/dev/null || \
+            echo "::warning::基础编译依赖安装超时/失败，下面会校验工具是否齐全"
 
-          # host 加速三件套：golang / rustup / BPF 用的 clang-llvm（prebuilt_host=true 才会用到）
+          # --- 2) 构建常用宿主工具（非必需；缺了只影响部分包，失败不阻塞）---
+          sudo -E timeout 600 apt-get $APT_OPTS -yqq install \
+            autoconf automake libtool-bin libltdl-dev \
+            libgmp-dev libmpc-dev libmpfr-dev libglib2.0-dev libpython3-dev swig \
+            quilt time fakeroot squashfs-tools e2fsprogs uuid-dev \
+            cmake ninja-build gperf re2c scons xxd sharutils 2>/dev/null || \
+            echo "::warning::部分宿主工具未安装成功（按需重试），继续构建"
+
+          # --- 3) host 加速三件套：golang / rustup / BPF 用的 clang-llvm（prebuilt_host=true 才会用到）---
           sudo -E timeout 600 apt-get $APT_OPTS -yqq install \
             golang-go rustup libclang-dev libbpf-dev lld 2>/dev/null || \
-            echo "::warning::runner 工具链未装全，host 加速会部分失效（prepare-build-host / prepare-rust 会退回源码编译）"
+            echo "::warning::runner 工具链未装全，host 加速会部分失效（prepare-build-host / prepare-rust 会自动退回源码编译）"
           if which rustup >/dev/null 2>&1; then
             timeout 240 rustup toolchain install stable --profile minimal 2>/dev/null || true
             rustup default stable 2>/dev/null || true
           fi
+
+          # --- 4) 关键命令自检：真缺必需工具直接失败，避免拖到后面报莫名其妙的内核错误 ---
+          MISSING=""
+          for c in make gcc g++ ld python3 perl bc bison flex gawk rsync unzip zip file zstd ccache gettext jq patch pkg-config; do
+            command -v "$c" >/dev/null 2>&1 || MISSING="$MISSING $c"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::基础编译工具缺失:$MISSING —— apt 安装未成功，请检查 runner 网络或重跑"
+            exit 1
+          fi
+          echo "✅ 基础编译工具齐全: $(gcc --version | head -1), $(python3 --version)"
 
           # 不再在线拉 build-scripts.immortalwrt.org 的 init 脚本：
           # 它会 apt full-upgrade、添加大量第三方源，且 curl myip.ipip.net 没有超时，极易卡住一小时以上。
