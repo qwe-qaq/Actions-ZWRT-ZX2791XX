@@ -137,41 +137,54 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
+          # 全程加超时：GitHub 托管 runner 访问部分 apt / rustup 源会长时间卡住
+          export APT_OPTS="-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true -o Dpkg::Use-Pty=0"
+
+          # --- 删除预装大件 ---
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/lib/jvm \
             /usr/local/share/powershell /usr/share/swift 2>/dev/null || true
           sudo docker image prune --all --force 2>/dev/null || true
 
+          # 8G Swap：aarch64 工具链/内核编译需要
           sudo swapoff -a 2>/dev/null || true
           sudo rm -f /swapfile
           sudo fallocate -l 8G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile && sudo swapon /swapfile
 
-          sudo -E apt-get -yqq update
-          sudo -E apt-get -yqq install build-essential clang llvm dwarves \
-            libssl-dev libelf-dev bc flex bison python3 python3-distutils \
-            xz-utils tar unzip zip zstd dos2unix gettext \
-            rsync file wget curl git subversion 2>/dev/null || true
-
-          # host 加速三件套：golang / rustup / BPF 用的 clang-llvm
-          sudo -E apt-get -yqq install golang-go rustup \
-            libclang-dev libbpf-dev lld 2>/dev/null || \
-            echo "::warning::runner 工具链未装全，host 加速会部分失效（退回源码编译）"
-
-          which rustup >/dev/null 2>&1 && {
-            rustup toolchain install stable --profile minimal 2>/dev/null || true
-            rustup default stable 2>/dev/null || true
-          }
-
-          if [ -x "$GITHUB_WORKSPACE/scripts/init_build_environment.sh" ]; then
-            bash "$GITHUB_WORKSPACE/scripts/init_build_environment.sh" || true
-          else
-            sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)' || true
+          # --- 刷新源：最多等 300s，失败只告警不卡死 ---
+          if ! sudo -E timeout 300 apt-get $APT_OPTS -yqq update; then
+            echo "::warning::apt-get update 超时/失败，改用 runner 本地缓存继续"
           fi
 
-          sudo -E apt-get -yqq autoremove --purge
-          sudo -E apt-get -yqq clean
+          # --- 安装编译依赖（必需组；超时/失败只告警）---
+          sudo -E timeout 900 apt-get $APT_OPTS -yqq install \
+            build-essential clang llvm dwarves libssl-dev libelf-dev \
+            bc flex bison gawk python3 python3-setuptools \
+            libncurses-dev zlib1g-dev device-tree-compiler cpio patch pkgconf bzip2 \
+            xz-utils tar unzip zip zstd dos2unix ccache gettext \
+            rsync file wget curl git subversion 2>/dev/null || \
+            echo "::warning::编译依赖安装超时或失败，若后续编译缺工具请检查网络"
+
+          # host 加速三件套：golang / rustup / BPF 用的 clang-llvm（prebuilt_host=true 才会用到）
+          sudo -E timeout 600 apt-get $APT_OPTS -yqq install \
+            golang-go rustup libclang-dev libbpf-dev lld 2>/dev/null || \
+            echo "::warning::runner 工具链未装全，host 加速会部分失效（prepare-build-host / prepare-rust 会退回源码编译）"
+          if which rustup >/dev/null 2>&1; then
+            timeout 240 rustup toolchain install stable --profile minimal 2>/dev/null || true
+            rustup default stable 2>/dev/null || true
+          fi
+
+          # 不再在线拉 build-scripts.immortalwrt.org 的 init 脚本：
+          # 它会 apt full-upgrade、添加大量第三方源，且 curl myip.ipip.net 没有超时，极易卡住一小时以上。
+          # 需要额外初始化时只允许用入仓脚本（同样加超时）。
+          if [ -x "$GITHUB_WORKSPACE/scripts/init_build_environment.sh" ]; then
+            timeout 600 bash "$GITHUB_WORKSPACE/scripts/init_build_environment.sh" || \
+              echo "::warning::scripts/init_build_environment.sh 超时或失败，忽略"
+          fi
+
+          sudo -E timeout 120 apt-get $APT_OPTS -yqq clean || true
           sudo -E timedatectl set-timezone "$TZ"
 
           sudo mkdir -p /workdir
@@ -243,7 +256,7 @@ jobs:
           fi
 
           echo "从 Release 取备份: $ASSET"
-          which unzstd >/dev/null 2>&1 || sudo -E apt-get -yqq install zstd >/dev/null 2>&1 || true
+          which unzstd >/dev/null 2>&1 || sudo -E timeout 180 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -yqq install zstd >/dev/null 2>&1 || true
 
           if gh release download "$CACHE_RELEASE" --repo "$GITHUB_REPOSITORY" -p "$ASSET" -D . \
              && bash "$GITHUB_WORKSPACE/scripts/zwrt-cache.sh" unpack "$CACHE_ROOT" "./$ASSET"; then
@@ -439,7 +452,7 @@ jobs:
           PREFIX="${{ steps.cache-key.outputs.prefix }}"
           TARBALL="${KEY}.tzst"
 
-          which zstd >/dev/null 2>&1 || sudo -E apt-get -yqq install zstd >/dev/null 2>&1 || true
+          which zstd >/dev/null 2>&1 || sudo -E timeout 180 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -yqq install zstd >/dev/null 2>&1 || true
 
           if ! bash "$GITHUB_WORKSPACE/scripts/zwrt-cache.sh" pack "$CACHE_ROOT" "$CACHE_ROOT/$TARBALL"; then
             echo "::warning::打包失败，跳过 Release 备份"; exit 0
